@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Конвертер профилей Remnawave. Добавь Hysteria2, gRPC и XHTTP к VLESS Reality.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#151515">
+  <title>Конвертер Remnawave | X3D VPN</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar shell">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true">X</span> X3D VPN</a>
+    <nav aria-label="Навигация">
+      <a href="#about">Flecksis</a>
+      <a class="nav-accent" href="https://t.me/X3D_vpn_bot">Поддержать <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="shell" id="top">
+    <section class="hero" aria-labelledby="title">
+      <canvas id="diagram" aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <p class="kicker"><span class="signal"></span> REMNAWAVE / XRAY</p>
+        <h1 id="title">Конвертер<br>конфигов<span>.</span></h1>
+        <p>Собери профиль Remnawave с Hysteria2, gRPC и XHTTP. Нужны домен ноды и ключ Reality.</p>
+      </div>
+    </section>
+
+    <section class="workbench" aria-label="Конвертер">
+      <section class="editor source-editor" aria-labelledby="source-title">
+        <div class="editor-bar">
+          <h2 id="source-title"><span class="editor-dot"></span> Данные ноды</h2>
+          <button type="button" class="text-button" id="example">Пример</button>
+        </div>
+        <div class="credentials">
+          <label for="domain">Домен ноды</label>
+          <input id="domain" type="text" placeholder="edge.example.com" spellcheck="false" autocomplete="off" autocapitalize="off">
+          <label for="key">Приватный ключ Reality</label>
+          <input id="key" type="password" placeholder="X25519 из Remnawave" spellcheck="false" autocomplete="off" aria-describedby="key-help">
+          <p id="key-help">Ключ и готовый JSON обрабатываются прямо в браузере.</p>
+          <dl class="identifiers" id="identifiers" hidden>
+            <div><dt>Short ID</dt><dd id="short-id"></dd></div>
+            <div id="service-id-row"><dt>gRPC serviceName</dt><dd id="service-id"></dd></div>
+          </dl>
+        </div>
+      </section>
+      <aside class="settings">
+        <fieldset class="transports">
+          <legend>Транспорты</legend>
+          <div class="transport base">
+            <span class="transport-dot"></span><span><strong>VLESS Reality</strong><small>TCP · базовый</small></span>
+            <span aria-hidden="true">✓</span>
+          </div>
+          <div id="transports"></div>
+        </fieldset>
+
+        <div class="policy-panel">
+          <label class="policy-switch">
+            <span>Политика <small>Уровень 0</small></span>
+            <input id="policy-enabled" type="checkbox" role="switch" aria-controls="policy-fields">
+          </label>
+          <div id="policy-fields" hidden>
+            <div id="policy-sliders"></div>
+            <button type="button" id="policy-reset" class="button full">Рекомендуемые значения</button>
+          </div>
+        </div>
+        <button type="button" class="button primary full" id="convert">Конвертировать <span aria-hidden="true">→</span></button>
+      </aside>
+      <section class="editor result-editor" aria-labelledby="output-title">
+        <div class="editor-bar">
+          <h2 id="output-title"><span class="editor-dot"></span> Результат</h2>
+          <button type="button" class="text-button" id="copy" disabled>Копировать</button>
+        </div>
+        <textarea id="output" aria-labelledby="output-title" placeholder="Здесь появится готовый JSON" spellcheck="false" readonly></textarea>
+        <div class="editor-footer">
+          <span id="output-summary">.json</span>
+          <button type="button" class="text-button" id="download" disabled>Скачать ↓</button>
+        </div>
+      </section>
+      <p id="status" role="status">Reality ???????????? ? /dev/shm/nginx.sock <noscript>??? ????????? JSON ????? JavaScript.</noscript></p>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div>
+        <p class="kicker">АВТОР X3D VPN</p>
+        <h2 id="about-title">Flecksis</h2>
+        <p>Пилю сетевые инструменты, люблю аниме и интерфейсы с характером.</p>
+        <div class="about-links">
+          <a href="https://flecksis-dev.site/">Био ↗</a>
+          <a href="https://github.com/Flecksis?tab=repositories">Репозитории ↗</a>
+          <a href="https://github.com/Flecksis/rkn-guard">rkn-guard ↗</a>
+        </div>
+      </div>
+      <div class="support">
+        <h3>Закинь на серверы</h3>
+        <p>Если конвертер сэкономил тебе время, можешь поддержать разработку через X3D VPN.</p>
+        <a class="button" href="https://t.me/X3D_vpn_bot">Поддержать <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell">X3D VPN <span>·</span> Flecksis</footer>
+</body>
+</html>
