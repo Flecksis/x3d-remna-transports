@@ -1,51 +1,52 @@
-# X3D VPN · Remnawave
+<h1 align="center">x3d-remna-transports</h1>
+<p align="center">Добавь Hysteria2, gRPC и XHTTP к существующей ноде Remnawave с VLESS Reality.</p>
+<p align="center">
+  <a href="https://flecksis.github.io/x3d-remna-transports/"><strong>Открыть конвертер ↗</strong></a> ·
+  <a href="#быстрый-старт">Быстрый старт</a> ·
+  <a href="https://t.me/X3D_vpn_bot">Поддержать ↗</a>
+</p>
 
-Установщик готовит ноду с Nginx для дополнительных транспортов. Конвертер собирает JSON-профиль для панели Remnawave по домену и приватному ключу Reality.
+![Главный экран конвертера Remnawave со схемой транспортов](assets/readme/converter.png)
 
-| Входящий | Порт |
+**Установщик** готовит ноду, проверяет порты и настраивает обновление сертификата Hysteria2. **Конвертер** собирает JSON-профиль для панели Remnawave из домена и приватного ключа Reality. Ключ обрабатывается в браузере.
+
+| Транспорт | Порт по умолчанию |
 | --- | --- |
-| VLESS TCP + Reality | `443/tcp` |
+| VLESS TCP + Reality (базовый) | `443/tcp` |
 | Hysteria2 | `443/udp` |
 | VLESS gRPC + Reality | `8443/tcp` |
 | VLESS XHTTP + Reality | `4443/tcp` |
 
-## Нода
+## Быстрый старт
 
-Нужен запущенный контейнер `remnanode` с базовым Reality на 443/tcp. Nginx должен слушать Unix-сокет `/dev/shm/nginx.sock` с поддержкой PROXY protocol. Сокет должен быть виден из контейнера ноды, для этого можно примонтировать общий `/dev/shm:/dev/shm`. Для Hysteria2 нужен действующий сертификат Let's Encrypt с ключом в `/etc/letsencrypt/live/` и работающий cron. При сетевом режиме bridge пробросьте выбранные порты через Docker Compose.
+**Что нужно**
+
+- Linux с `sudo` и `curl`, запущенный контейнер `remnanode` с VLESS Reality на `443/tcp`.
+- Домен ноды и Nginx с PROXY protocol на сокете `/dev/shm/nginx.sock`. Сокет должен быть доступен в контейнере.
+- Для Hysteria2 нужны действующий сертификат Let's Encrypt для домена, работающий cron и том `/dev/shm:/dev/shm`.
+
+**1. Подготовь ноду.** Скачай установщик на сервер, запусти его и выбери транспорты. При сети Docker bridge заранее пробрось их порты в Compose. Скрипт откроет порты в активном UFW. В другом файрволе, включая файрвол провайдера, открой их вручную. [Открыть setup.sh на GitHub ↗](https://github.com/Flecksis/x3d-remna-transports/blob/main/setup.sh)
 
 ```bash
-sudo bash setup.sh
+curl -fsSLo setup.sh https://raw.githubusercontent.com/Flecksis/x3d-remna-transports/main/setup.sh &&
+  sudo bash setup.sh
 ```
 
-Скрипт покажет меню транспортов и предложит выбрать домен, если найдёт несколько. Можно указать домен заранее.
+**2. Собери профиль.** В конвертере введи домен и приватный ключ X25519 из **Config Profiles**, отметь те же транспорты и нажми **Конвертировать**. Если меняешь порты, выполни на сервере команду из блока **Команды для сервера**. Для Docker bridge сначала добавь показанные там пробросы. Затем скопируй JSON в профиль ноды. В Hosts Remnawave проверь новые порты. При настройке подключений используй Short ID и gRPC serviceName из результата.
 
-```bash
-sudo bash setup.sh --domain edge.example.com
-```
+![Конвертер с демонстрационным доменом edge.example.com и готовым JSON-профилем](assets/readme/profile.png)
 
-По умолчанию скрипт ищет `server_name` в `/opt/remnanode/nginx.conf`, `/opt/remnawave/nginx.conf` и `/etc/nginx/nginx.conf`. Для другого файла передайте `NGINX_CONF_PATHS`, несколько путей разделяются двоеточием. С Hysteria2 скрипт проверяет домен по сертификату, копирует пару в `/dev/shm` и настраивает обновление через cron. Если UFW активен, скрипт откроет выбранные порты. Откройте те же порты в панели провайдера, если у неё есть собственный файрвол.
+<details>
+<summary>Домен вручную и локальный запуск</summary>
 
-## Конвертер
+- Явно указать домен можно командой `sudo bash setup.sh --domain edge.example.com`. Для нестандартного пути к конфигу Nginx задай `NGINX_CONF_PATHS`.
+- Для локального конвертера нужен Node.js. Запусти `node preview.mjs` из корня проекта и открой [127.0.0.1:8080](http://127.0.0.1:8080/).
+- Для GitHub Pages выбери **Settings → Pages → Deploy from a branch → main → /docs**. Переопределить ссылку в установщике можно через `CONVERTER_URL`.
 
-1. Введите выбранный домен и приватный ключ X25519, сгенерированный в Remnawave.
-2. Отметьте транспорты из установщика. Для всех входящих Reality используется Nginx на `/dev/shm/nginx.sock`.
-3. При необходимости включите политику уровня 0. «Рекомендуемые значения» восстанавливает `86400 / 50 / 16384 / 50 / 50`.
-4. Скопируйте или скачайте JSON и вставьте в профиль ноды. Используйте сгенерированные short ID и `serviceName` при настройке подключений.
+</details>
 
-Конвертер собирает профиль каждый раз с нуля. При тех же домене и ключе short ID и `serviceName` сохраняются до перезагрузки страницы. Ввод обрабатывается в браузере, сайт ничего не отправляет и не хранит.
+> **Поддержать проект**
+>
+> Если пригодилось, можно помочь с оплатой серверов и разработкой, пополнив баланс в моём сервисе. [Поддержать автора через X3D VPN →](https://t.me/X3D_vpn_bot)
 
-### Локальный просмотр
-
-Из корня проекта запустите локальный сервер через Node.js.
-
-```sh
-node preview.mjs
-```
-
-[Открыть конвертер](http://127.0.0.1:8080/)
-
-### GitHub Pages
-
-Сайт целиком лежит в `docs/`. После переноса в GitHub выберите **Settings → Pages → Deploy from a branch → main → /docs**. При имени репозитория `x3d-remna-transports` установщик уже указывает на ожидаемый адрес Pages. Для другого адреса укажите `CONVERTER_URL`.
-
-[Био](https://flecksis-dev.site/) · [rkn-guard](https://github.com/Flecksis/rkn-guard) · [Поддержать через X3D VPN](https://t.me/X3D_vpn_bot)
+[Flecksis](https://flecksis-dev.site/) · [rkn-guard](https://github.com/Flecksis/rkn-guard)
