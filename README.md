@@ -22,7 +22,7 @@
 **Что нужно**
 
 - Linux с `sudo` и `curl`, запущенный контейнер `remnanode` с VLESS Reality на `443/tcp`.
-- Домен ноды и Nginx с PROXY protocol на сокете `/dev/shm/nginx.sock`. Сокет должен быть доступен в контейнере.
+- Нода с Nginx: можно установить через reverse proxy eGames, выбрав вариант Nginx. Сокет `/dev/shm/nginx.sock` с PROXY protocol должен быть доступен в контейнере.
 - Для Hysteria2 нужны действующий сертификат Let's Encrypt для домена, работающий cron и том `/dev/shm:/dev/shm`.
 
 **1. Подготовь ноду.** Скачай установщик на сервер, запусти его и выбери транспорты. При сети Docker bridge заранее пробрось их порты в Compose. Скрипт откроет порты в активном UFW. В другом файрволе, включая файрвол провайдера, открой их вручную. [Открыть setup.sh на GitHub ↗](https://github.com/Flecksis/x3d-remna-transports/blob/main/setup.sh)
@@ -35,15 +35,6 @@ curl -fsSLo setup.sh https://raw.githubusercontent.com/Flecksis/x3d-remna-transp
 **2. Собери профиль.** В конвертере введи домен и приватный ключ X25519 из **Config Profiles**, отметь те же транспорты и нажми **Конвертировать**. Если меняешь порты, выполни на сервере команду из блока **Команды для сервера**. Для Docker bridge сначала добавь показанные там пробросы. Затем скопируй JSON в профиль ноды. В Hosts Remnawave проверь новые порты. При настройке подключений используй Short ID и gRPC serviceName из результата.
 
 ![Конвертер с демонстрационным доменом edge.example.com и готовым JSON-профилем](assets/readme/profile.png)
-
-<details>
-<summary>Домен вручную и локальный запуск</summary>
-
-- Явно указать домен можно командой `sudo bash setup.sh --domain edge.example.com`. Для нестандартного пути к конфигу Nginx задай `NGINX_CONF_PATHS`.
-- Для локального конвертера нужен Node.js. Запусти `node preview.mjs` из корня проекта и открой [127.0.0.1:8080](http://127.0.0.1:8080/).
-- Для GitHub Pages выбери **Settings → Pages → Deploy from a branch → main → /docs**. Переопределить ссылку в установщике можно через `CONVERTER_URL`.
-
-</details>
 
 > **Поддержать проект**
 >
