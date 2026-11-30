@@ -1,5 +1,5 @@
 <h1 align="center">x3d-remna-transports</h1>
-<p align="center">Добавь Hysteria2, gRPC и XHTTP к существующей ноде Remnawave с VLESS Reality.</p>
+<p align="center">Создай/Добавь Hysteria2, gRPC и XHTTP к ноде Remnawave с VLESS Reality.</p>
 <p align="center">
   <a href="https://flecksis.github.io/x3d-remna-transports/"><strong>Открыть конвертер ↗</strong></a> ·
   <a href="#быстрый-старт">Быстрый старт</a> ·
