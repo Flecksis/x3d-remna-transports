@@ -1,4 +1,5 @@
 const NGINX_SOCKET = '/dev/shm/nginx.sock';
+export const BASE_PORT = 443;
 
 export const transports = {
   hy2: { label: 'Hysteria2', port: 443, network: 'hysteria', family: 'UDP' },
@@ -34,7 +35,26 @@ export function makeIdentifiers() {
   return { shortId, serviceName: `stream.${100000000 + (value % 900000000)}` };
 }
 
-export function buildProfile({ domain, privateKey, shortId, serviceName, selected = [], policy }) {
+export function parsePort(value) {
+  const port = Number(value);
+  return /^[0-9]{1,5}$/.test(value) && port >= 1 && port <= 65535 ? port : null;
+}
+
+export function buildProfile({ domain, privateKey, shortId, serviceName, selected = [], ports = {}, policy }) {
+  const inboundPorts = {};
+  const usedPorts = new Map([[`${BASE_PORT}/TCP`, 'VLESS Reality']]);
+  for (const id of selected) {
+    const transport = transports[id];
+    const port = parsePort(ports[id] ?? transport.port);
+    if (port === null) throw new Error(`${transport.label}: укажи целый порт от 1 до 65535.`);
+    const address = `${port}/${transport.family}`;
+    if (usedPorts.has(address)) {
+      throw new Error(`${transport.label}: порт ${address} уже используется для ${usedPorts.get(address)}.`);
+    }
+    inboundPorts[id] = port;
+    usedPorts.set(address, transport.label);
+  }
+
   const realitySettings = {
     dest: NGINX_SOCKET, show: false, xver: 1, spiderX: '',
     shortIds: [shortId], privateKey, serverNames: [domain],
@@ -52,7 +72,7 @@ export function buildProfile({ domain, privateKey, shortId, serviceName, selecte
   const profile = {
     log: { loglevel: 'warning' },
     dns: { servers: [{ address: 'https://dns.google/dns-query', skipFallback: false }], queryStrategy: 'UseIPv4' },
-    inbounds: [vless('vless', 443, 'tcp')],
+    inbounds: [vless('vless', BASE_PORT, 'tcp')],
     outbounds: [{ tag: 'DIRECT', protocol: 'freedom' }, { tag: 'BLOCK', protocol: 'blackhole' }],
     routing: { rules: [
       { ip: ['geoip:private'], type: 'field', outboundTag: 'BLOCK' },
@@ -61,7 +81,8 @@ export function buildProfile({ domain, privateKey, shortId, serviceName, selecte
   };
 
   if (selected.includes('hy2')) {
-    const { port, network } = transports.hy2;
+    const port = inboundPorts.hy2;
+    const { network } = transports.hy2;
     profile.inbounds.push({
       tag: `${prefix}-hy2-${port}`, port, listen: '0.0.0.0', protocol: 'hysteria',
       settings: { clients: [], version: 2 },
@@ -76,14 +97,12 @@ export function buildProfile({ domain, privateKey, shortId, serviceName, selecte
     });
   }
   if (selected.includes('grpc')) {
-    const { port, network } = transports.grpc;
-    profile.inbounds.push(vless('grpc', port, network, {
+    profile.inbounds.push(vless('grpc', inboundPorts.grpc, transports.grpc.network, {
       grpcSettings: { multiMode: false, serviceName },
     }));
   }
   if (selected.includes('xhttp')) {
-    const { port, network } = transports.xhttp;
-    profile.inbounds.push(vless('xhttp', port, network, {
+    profile.inbounds.push(vless('xhttp', inboundPorts.xhttp, transports.xhttp.network, {
       xhttpSettings: { mode: 'auto', path: '/', noGRPCHeader: false, xPaddingBytes: '100-1000', scMaxBufferedPosts: 30, scMaxEachPostBytes: '1000000' },
     }));
   }

@@ -1,10 +1,11 @@
-import { buildProfile, makeIdentifiers, policyFields, readCredentials, transports } from './config.js';
+import { buildProfile, makeIdentifiers, parsePort, policyFields, readCredentials, transports } from './config.js';
 import { startDiagram } from './diagram.js';
 
 const $ = (id) => document.getElementById(id);
 const domainInput = $('domain');
 const keyInput = $('key');
 const output = $('output');
+const serverCommand = $('server-command');
 const policySwitch = $('policy-enabled');
 const transportInputs = new Map();
 const sliders = new Map();
@@ -12,11 +13,18 @@ let lastCredentials;
 let identifiers;
 
 for (const [id, { label, port, family }] of Object.entries(transports)) {
-  const row = document.createElement('label');
+  const row = document.createElement('div');
   row.className = 'transport';
-  row.innerHTML = `<span class="transport-dot"></span><span><strong>${label}</strong><small>${port}/${family.toLowerCase()}</small></span><input type="checkbox" checked>`;
+  row.innerHTML = `
+    <label class="transport-toggle">
+      <span class="transport-dot"></span><strong>${label}</strong><input type="checkbox" checked>
+    </label>
+    <label class="port-control">
+      <span>Порт · ${family}</span>
+      <input type="text" inputmode="numeric" value="${port}" spellcheck="false" autocomplete="off" aria-label="Порт ${label} (${family})">
+    </label>`;
   $('transports').append(row);
-  transportInputs.set(id, row.querySelector('input'));
+  transportInputs.set(id, { enabled: row.querySelector('[type="checkbox"]'), portInput: row.querySelector('[type="text"]') });
 }
 
 for (const [key, { value, min, max, unit, hint }] of Object.entries(policyFields)) {
@@ -35,8 +43,14 @@ for (const [key, { value, min, max, unit, hint }] of Object.entries(policyFields
   sliders.set(key, { field, update });
 }
 
-const selected = () => [...transportInputs].filter(([, field]) => field.checked).map(([id]) => id);
-const refreshDiagram = startDiagram($('diagram'), selected());
+const selected = () => [...transportInputs].filter(([, { enabled }]) => enabled.checked).map(([id]) => id);
+const portValues = () => Object.fromEntries([...transportInputs].map(([id, { portInput }]) => [id, portInput.value.trim()]));
+const refreshDiagram = startDiagram($('diagram'), selected(), portValues());
+
+function updateTransports() {
+  refreshDiagram(selected(), portValues());
+  invalidateOutput();
+}
 
 function status(message, isError = false) {
   $('status').textContent = message;
@@ -48,6 +62,23 @@ function setOutput(value, summary = '.json') {
   $('copy').disabled = $('download').disabled = !value;
   $('output-summary').textContent = summary;
   $('identifiers').hidden = !value;
+  $('server-setup').hidden = true;
+  $('server-copy-status').textContent = '';
+}
+
+function showServerSetup(domain, inbounds) {
+  const extra = inbounds.slice(1).map(({ port, streamSettings }) => {
+    const id = streamSettings.network === 'hysteria' ? 'hy2' : streamSettings.network;
+    return { id, port };
+  });
+  if (!extra.length) return;
+  const ids = extra.map(({ id }) => id).join(',');
+  const args = extra.map(({ id, port }) => `--${id}-port ${port}`).join(' ');
+  serverCommand.textContent = `sudo bash setup.sh --domain ${domain} --transports ${ids} ${args}`;
+  $('compose-ports').textContent = ['ports:', ...extra.map(({ id, port }) => (
+    `  - "${port}:${port}/${transports[id].family.toLowerCase()}"`
+  ))].join('\n');
+  $('server-setup').hidden = false;
 }
 
 function invalidateOutput() {
@@ -67,9 +98,10 @@ function convert() {
       ? Object.fromEntries([...sliders].map(([key, { field }]) => [key, field.valueAsNumber]))
       : undefined;
     const chosen = selected();
-    const result = buildProfile({ ...credentials, ...identifiers, selected: chosen, policy });
+    const result = buildProfile({ ...credentials, ...identifiers, selected: chosen, ports: portValues(), policy });
     const json = JSON.stringify(result, null, 2) + '\n';
     setOutput(json, `${result.inbounds.length} inbound · JSON`);
+    showServerSetup(credentials.domain, result.inbounds);
     output.scrollTop = 0;
     $('short-id').textContent = identifiers.shortId;
     $('service-id').textContent = identifiers.serviceName;
@@ -87,10 +119,17 @@ for (const field of [domainInput, keyInput]) {
     if (event.key === 'Enter') convert();
   });
 }
-for (const field of transportInputs.values()) {
-  field.addEventListener('change', () => {
-    invalidateOutput();
-    refreshDiagram(selected());
+for (const { enabled, portInput } of transportInputs.values()) {
+  enabled.addEventListener('change', () => {
+    portInput.disabled = !enabled.checked;
+    updateTransports();
+  });
+  portInput.addEventListener('input', () => {
+    portInput.setAttribute('aria-invalid', String(parsePort(portInput.value.trim()) === null));
+    updateTransports();
+  });
+  portInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') convert();
   });
 }
 $('policy-fields').addEventListener('input', invalidateOutput);
@@ -124,6 +163,17 @@ $('copy').addEventListener('click', async () => {
     output.focus();
     output.select();
     status('JSON выделен. Нажми Ctrl+C или ⌘C.');
+  }
+});
+
+$('copy-server').addEventListener('click', async () => {
+  const feedback = $('server-copy-status');
+  try {
+    await navigator.clipboard.writeText(serverCommand.textContent);
+    feedback.textContent = 'Команда скопирована.';
+  } catch {
+    window.getSelection().selectAllChildren(serverCommand);
+    feedback.textContent = 'Команда выделена. Нажми Ctrl+C или ⌘C.';
   }
 });
 

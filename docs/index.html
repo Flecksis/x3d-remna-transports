@@ -65,10 +65,11 @@
         <fieldset class="transports">
           <legend>Транспорты</legend>
           <div class="transport base">
-            <span class="transport-dot"></span><span><strong>VLESS Reality</strong><small>TCP · базовый</small></span>
+            <span class="transport-dot"></span><span><strong>VLESS Reality</strong><small>443/TCP · базовый</small></span>
             <span aria-hidden="true">✓</span>
           </div>
           <div id="transports"></div>
+          <p class="ports-hint">Команда для этих портов появится после конвертации.</p>
         </fieldset>
 
         <div class="policy-panel">
@@ -95,6 +96,26 @@
         </div>
       </section>
       <p id="status" role="status">Reality ???????????? ? /dev/shm/nginx.sock <noscript>??? ????????? JSON ????? JavaScript.</noscript></p>
+    </section>
+
+    <section class="server-setup" id="server-setup" aria-labelledby="server-setup-title" hidden>
+      <div class="editor-bar">
+        <h2 id="server-setup-title">Команды для сервера</h2>
+        <button type="button" class="text-button" id="copy-server">Копировать команду</button>
+      </div>
+      <div class="server-setup-body">
+        <p>Перед применением JSON выполни на сервере из папки с <code>setup.sh</code>.</p>
+        <pre><code id="server-command"></code></pre>
+        <details>
+          <summary>Если контейнер работает в режиме Docker bridge</summary>
+          <p>Дополни список <code>ports</code> у сервиса ноды в Docker Compose. Сохрани запись для базового 443/TCP и другие действующие пробросы.</p>
+          <pre><code id="compose-ports"></code></pre>
+          <p>Из папки с Compose проверь файл и пересоздай только сервис ноды. Если сервис называется иначе, подставь его имя вместо <code>remnanode</code>. Затем выполни команду установщика выше.</p>
+          <pre><code>docker compose config --quiet && docker compose up -d remnanode</code></pre>
+        </details>
+        <p>Открой выбранные порты в файрволе провайдера, если он включён. После применения профиля проверь, что у соответствующих Hosts в Remnawave указаны те же порты.</p>
+        <p id="server-copy-status" role="status"></p>
+      </div>
     </section>
 
     <section class="about" id="about" aria-labelledby="about-title">

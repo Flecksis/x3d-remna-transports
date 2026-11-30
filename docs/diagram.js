@@ -1,15 +1,18 @@
+import { BASE_PORT, parsePort, transports } from './config.js';
+
 const lines = [
-  ['tcp', 'VLESS', '443/TCP'],
-  ['hy2', 'HY2', '443/UDP'],
-  ['grpc', 'gRPC', '8443/TCP'],
-  ['xhttp', 'XHTTP', '4443/TCP'],
+  ['tcp', 'VLESS', 'TCP'],
+  ['hy2', 'HY2', transports.hy2.family],
+  ['grpc', 'gRPC', transports.grpc.family],
+  ['xhttp', 'XHTTP', transports.xhttp.family],
 ];
 
-export function startDiagram(canvas, initialSelection) {
+export function startDiagram(canvas, initialSelection, initialPorts) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let selection = initialSelection;
+  let ports = initialPorts;
   let width = 0;
   let height = 0;
   let frame = 0;
@@ -49,8 +52,9 @@ export function startDiagram(canvas, initialSelection) {
     }
 
     ctx.font = '10px Consolas, monospace';
-    lines.forEach(([id, name, port], index) => {
+    lines.forEach(([id, name, family], index) => {
       const active = id === 'tcp' || selection.includes(id);
+      const port = id === 'tcp' ? BASE_PORT : parsePort(ports[id]) ?? '-';
       const y = height * (0.22 + index * 0.18);
       const origin = project([0.51, (index - 1.5) * 0.26, 0.59]);
       const end = width * 0.79;
@@ -60,7 +64,7 @@ export function startDiagram(canvas, initialSelection) {
       ctx.fillRect(end - 2, y - 2, 5, 5);
       ctx.fillText(name, end + 12, y - 3);
       ctx.fillStyle = active ? '#a4a4a4' : '#656565';
-      ctx.fillText(port, end + 12, y + 11);
+      ctx.fillText(`${port}/${family}`, end + 12, y + 11);
       if (active) {
         const progress = reducedMotion.matches ? 0.6 : (t * 0.75 + index * 0.24) % 1;
         const x = elbow[0] + (end - elbow[0]) * progress;
@@ -89,8 +93,9 @@ export function startDiagram(canvas, initialSelection) {
     redraw();
   }).observe(canvas);
   reducedMotion.addEventListener('change', redraw);
-  return (nextSelection) => {
+  return (nextSelection, nextPorts) => {
     selection = nextSelection;
+    ports = nextPorts;
     if (reducedMotion.matches) redraw();
   };
 }

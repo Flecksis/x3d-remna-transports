@@ -8,6 +8,10 @@ LE_LIVE_DIR="${LE_LIVE_DIR:-/etc/letsencrypt/live}"
 CRONTAB_BACKUP="${CRONTAB_BACKUP:-/root/.crontab.x3d-hysteria.backup}"
 CONVERTER_URL="${CONVERTER_URL:-https://flecksis.github.io/x3d-remna-transports/}"
 REQUESTED_DOMAIN=""
+REQUESTED_TRANSPORTS=""
+SELECTED=()
+declare -A PORTS=([hy2]=443 [grpc]=8443 [xhttp]=4443)
+declare -Ar PROTOCOLS=([hy2]=udp [grpc]=tcp [xhttp]=tcp)
 
 show_logo() {
     local purple='' reset=''
@@ -337,7 +341,6 @@ preflight_checks() {
 show_menu() {
     local num proto
     local -a requested=()
-    SELECTED=()
     printf '\n  [1] Hysteria2           443/udp\n  [2] VLESS gRPC + Reality 8443/tcp\n  [3] VLESS XHTTP + Reality 4443/tcp\n  [4] Все три\n\n'
     printf 'Выберите транспорты (например 1 3): '
     read -r -a requested || fatal "Ввод не получен" "Запустите скрипт в интерактивном терминале"
@@ -355,11 +358,42 @@ show_menu() {
     log_ok "Выбрано: ${SELECTED[*]}"
 }
 
-check_udp_443() {
-    local listeners
-    listeners=$(node_ss -Hlunp 'sport = :443') || fatal "Не удалось проверить 443/udp"
-    [[ -z "$listeners" || "$listeners" == *rw-core* ]] ||
-        fatal "443/udp уже занят другим процессом" "$listeners"
+set_port() {
+    local id="$1" value="$2"
+    [[ "$value" =~ ^[0-9]{1,5}$ ]] && (( 10#$value >= 1 && 10#$value <= 65535 )) ||
+        fatal "Порт $id должен быть целым числом от 1 до 65535: $value"
+    PORTS[$id]=$((10#$value))
+}
+
+select_ports() {
+    local id value spec
+    local -A used=([443/tcp]="VLESS Reality")
+    for id in "${SELECTED[@]}"; do
+        if [[ -z "$REQUESTED_TRANSPORTS" && -t 0 ]]; then
+            printf 'Порт %s/%s [%s]: ' "$id" "${PROTOCOLS[$id]}" "${PORTS[$id]}"
+            read -r value || fatal "Ввод не получен"
+            [[ -z "$value" ]] || set_port "$id" "$value"
+        fi
+        spec="${PORTS[$id]}/${PROTOCOLS[$id]}"
+        if [[ -n "${used[$spec]:-}" ]]; then
+            fatal "Порт $spec уже назначен: ${used[$spec]}"
+        fi
+        used[$spec]="$id"
+    done
+}
+
+check_port_available() {
+    local spec="$1" filters=-Hltnp listeners line
+    [[ "$spec" == */udp ]] && filters=-Hlunp
+    listeners=$(node_ss "$filters" "sport = :${spec%/*}") ||
+        fatal "Не удалось проверить $spec"
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        if [[ "$line" != *'"rw-core"'* && "$line" != *'"xray"'* ]]; then
+            fatal "Порт $spec уже занят другим процессом" "$line"
+        fi
+        log_warn "Порт $spec уже слушает Xray. Проверьте, что он выделен этому транспорту"
+    done <<< "$listeners"
 }
 
 check_published_port() {
@@ -415,19 +449,15 @@ apply_config() {
     local proto
     local -a ports=()
     for proto in "${SELECTED[@]}"; do
-        case "$proto" in
-            hy2) ports+=(443/udp) ;;
-            grpc) ports+=(8443/tcp) ;;
-            xhttp) ports+=(4443/tcp) ;;
-        esac
+        ports+=("${PORTS[$proto]}/${PROTOCOLS[$proto]}")
     done
     local port
     for port in "${ports[@]}"; do
         check_published_port "$port"
+        check_port_available "$port"
     done
 
     if hy2_selected; then
-        check_udp_443
         if certs_changed; then
             sync_certs || fatal "Не удалось скопировать сертификат Hysteria2"
             docker restart remnanode >/dev/null || fatal "Не удалось перезапустить remnanode"
@@ -444,7 +474,11 @@ apply_config() {
 }
 
 finalize() {
-    printf 'Домен: %s\nReality: /dev/shm/nginx.sock\nТранспорты: %s\n' "$DOMAIN" "${SELECTED[*]}"
+    printf 'Домен: %s\nReality: /dev/shm/nginx.sock\n' "$DOMAIN"
+    local id
+    for id in "${SELECTED[@]}"; do
+        printf '   %s - %s/%s\n' "$id" "${PORTS[$id]}" "${PROTOCOLS[$id]}"
+    done
     printf '\nКонвертер: %s\nВставьте готовый JSON в профиль ноды Remnawave.\n\n' "$CONVERTER_URL"
 }
 
@@ -458,8 +492,21 @@ main() {
                 valid_domain "$REQUESTED_DOMAIN" || fatal "Некорректный домен: $2"
                 shift 2
                 ;;
+            --transports)
+                [[ $# -ge 2 && "$2" =~ ^(hy2|grpc|xhttp)(,(hy2|grpc|xhttp))*$ ]] ||
+                    fatal "Укажите транспорты через запятую: hy2,grpc,xhttp"
+                REQUESTED_TRANSPORTS="$2"
+                shift 2
+                ;;
+            --hy2-port|--grpc-port|--xhttp-port)
+                [[ $# -ge 2 ]] || fatal "Укажите порт после $1"
+                local id="${1#--}"
+                set_port "${id%-port}" "$2"
+                shift 2
+                ;;
             -h|--help)
-                printf 'Использование: sudo bash setup.sh [--domain edge.example.com]\n'
+                printf '%s\n' 'Использование: sudo bash setup.sh [--domain edge.example.com]' \
+                    '  [--transports hy2,grpc,xhttp] [--hy2-port PORT] [--grpc-port PORT] [--xhttp-port PORT]'
                 return 0
                 ;;
             *) fatal "Неизвестный аргумент: $1" ;;
@@ -469,7 +516,18 @@ main() {
     [[ "$EUID" -eq 0 ]] || fatal "Скрипт требует прав root" "Запустите: sudo bash setup.sh"
     show_logo
     stage 1 "Выбор протоколов"
-    show_menu
+    if [[ -n "$REQUESTED_TRANSPORTS" ]]; then
+        local transport
+        local -a requested=()
+        IFS=',' read -r -a requested <<< "$REQUESTED_TRANSPORTS"
+        for transport in "${requested[@]}"; do
+            [[ " ${SELECTED[*]} " == *" $transport "* ]] || SELECTED+=("$transport")
+        done
+        log_ok "Выбрано: ${SELECTED[*]}"
+    else
+        show_menu
+    fi
+    select_ports
     stage 2 "Проверка ноды и выбор домена"
     preflight_checks
     select_domain
