@@ -40,6 +40,20 @@
           <input id="domain" type="text" placeholder="edge.example.com" spellcheck="false" autocomplete="off" autocapitalize="off">
           <label for="key">Приватный ключ Reality</label>
           <input id="key" type="password" placeholder="X25519 из Remnawave" spellcheck="false" autocomplete="off" aria-describedby="key-help">
+          <details class="key-guide">
+            <summary>Где взять ключ?</summary>
+            <div class="key-guide-body">
+              <h3>Если Reality уже настроен</h3>
+              <p>В панели Remnawave открой <strong>Config Profiles</strong> и выбери профиль, назначенный твоей ноде. В JSON найди входящий VLESS с Reality и скопируй значение <code>streamSettings.realitySettings.privateKey</code>.</p>
+              <h3>Если создаёшь новый профиль</h3>
+              <ol>
+                <li>В <strong>Config Profiles</strong> создай профиль и открой его редактор.</li>
+                <li>В меню внизу редактора выбери <strong>Сгенерировать пару ключей</strong> (<strong>Generate keypair</strong>).</li>
+                <li>На вкладке <strong>X25519</strong> скопируй <strong>Private Key</strong>.</li>
+              </ol>
+              <p>Вставь в поле значение ключа. Это 43 символа без кавычек.</p>
+            </div>
+          </details>
           <p id="key-help">Ключ и готовый JSON обрабатываются прямо в браузере.</p>
           <dl class="identifiers" id="identifiers" hidden>
             <div><dt>Short ID</dt><dd id="short-id"></dd></div>
